@@ -1,5 +1,8 @@
 name: Build Cigram iOS (IPA)
 on:
+  # a push to this branch builds the IPA (also what makes GitHub register the workflow in a fresh repo)
+  push:
+    branches: [claude/cigram-ios-app-8hyvvc]
   workflow_dispatch:
     inputs:
       screenshots:
@@ -43,14 +46,14 @@ jobs:
           path: Cigram-1.1.7-unsigned.ipa
 
       - name: Build for the simulator
-        if: ${{ inputs.screenshots }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.screenshots }}
         run: |
           set -o pipefail
           xcodebuild -project Cigram.xcodeproj -scheme Cigram -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath simbuild CODE_SIGNING_ALLOWED=NO \
             build > sim.log 2>&1 || { grep -E "error:" sim.log | head -60; tail -n 40 sim.log; exit 1; }
       - name: Run and screenshot every screen
-        if: ${{ inputs.screenshots }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.screenshots }}
         timeout-minutes: 22
         run: |
           set -x
