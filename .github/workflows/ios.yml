@@ -9,6 +9,8 @@ on:
         description: "Also run the app in the Simulator and photograph every screen (adds ~6 min). Off = IPA only (~2 min)."
         type: boolean
         default: false
+permissions:
+  contents: write   # needed only to publish the IPA as a GitHub Release
 jobs:
   # ONE job on purpose: the macOS runner pool is small, a second job could wait for a runner and be cancelled.
   # It builds the unsigned IPA first (always uploaded). Only when "screenshots" is ticked does it go on to run the
@@ -44,6 +46,27 @@ jobs:
         with:
           name: Cigram-ipa
           path: Cigram-1.1.7-unsigned.ipa
+
+      # Stable download link (same pattern as the site's other buttons):
+      #   https://github.com/${{ github.repository }}/releases/download/ios/Cigram.ipa
+      # Every build replaces the file of the release "ios", so the link never changes.
+      - name: Publish IPA to the "ios" release
+        if: ${{ github.ref == 'refs/heads/claude/cigram-ios-app-8hyvvc' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          IPA=$(ls Cigram-*-unsigned.ipa | head -1)
+          VER=$(echo "$IPA" | sed -E 's/^Cigram-(.*)-unsigned\.ipa$/\1/')
+          cp "$IPA" Cigram.ipa
+          NOTES="Cigram iOS $VER (unsigned IPA). Sign it with Sideloadly / AltStore before installing. Built from ${GITHUB_SHA::7}."
+          if gh release view ios >/dev/null 2>&1; then
+            gh release upload ios Cigram.ipa --clobber
+            gh release edit ios --title "Cigram iOS $VER" --notes "$NOTES"
+          else
+            gh release create ios Cigram.ipa --title "Cigram iOS $VER" --notes "$NOTES" --target "$GITHUB_SHA"
+          fi
+          echo "https://github.com/$GITHUB_REPOSITORY/releases/download/ios/Cigram.ipa"
 
       - name: Build for the simulator
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.screenshots }}
